@@ -82,36 +82,6 @@
             transform: translateY(-1px);
         }
 
-        .drop-zone-box {
-            border: 2px dashed #cbd5e1;
-            background: #fff;
-            border-radius: 12px;
-            padding: 18px;
-            text-align: center;
-            cursor: pointer;
-            transition: border-color 0.15s ease, background 0.15s ease;
-            margin-bottom: 14px;
-        }
-
-        .drop-zone-box:hover,
-        .drop-zone-box.dragover {
-            border-color: var(--accent-color);
-            background: #fff7ed;
-        }
-
-        .picked-file-info {
-            font-size: 12px;
-            color: #0f172a;
-            background: #f1f5f9;
-            padding: 8px 12px;
-            border-radius: 8px;
-            margin-bottom: 14px;
-            display: none;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-        }
-
         .account-btn {
             background: #f8fafc;
             color: #0f172a;
@@ -137,15 +107,48 @@
 
         .container {
             max-width: 920px;
-            margin: 28px auto;
+            margin: 24px auto;
             padding: 0 20px;
             flex: 1;
             width: 100%;
         }
 
+        /* نموذج معلومات الحزمة الفوري أعلى الصفحة عند السحب أو الاختيار */
+        .top-pkg-editor {
+            display: none;
+            background: #fff7ed;
+            border: 2px solid #fdba74;
+            border-radius: 14px;
+            padding: 20px;
+            margin-bottom: 28px;
+            box-shadow: 0 8px 20px rgba(234, 88, 12, 0.08);
+        }
+
+        .top-pkg-editor.active {
+            display: block;
+        }
+
+        .editor-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+
+        .editor-head h2 {
+            margin: 0;
+            font-size: 16px;
+            color: #9a3412;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
         .section-title {
             font-size: 18px;
-            margin-bottom: 18px;
+            margin-bottom: 16px;
             border-bottom: 2px solid var(--border-color);
             padding-bottom: 8px;
             font-weight: 700;
@@ -159,7 +162,7 @@
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
             gap: 18px;
-            margin-bottom: 36px;
+            margin-bottom: 32px;
         }
 
         .card {
@@ -204,7 +207,7 @@
         .card-header p { color: #64748b; font-size: 13px; margin: 0; line-height: 1.4; }
 
         .file-meta {
-            font-size: 11px;
+            font-size: 11.5px;
             color: #475569;
             margin-bottom: 14px;
             background: #fff;
@@ -232,15 +235,7 @@
 
         .app-install-btn:hover { background-color: var(--accent-hover); }
 
-        .dev-section {
-            background: var(--card-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
-            padding: 22px;
-            margin-bottom: 36px;
-        }
-
-        .form-group { margin-bottom: 14px; }
+        .form-group { margin-bottom: 13px; }
         .form-group label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; color: #475569; }
         .form-group input, .form-group textarea, .form-group select {
             width: 100%;
@@ -264,6 +259,17 @@
         }
 
         .btn-submit:hover { background-color: var(--accent-hover); }
+
+        .btn-cancel {
+            background: #fff;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 6px 11px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
 
         .modal-backdrop {
             position: fixed;
@@ -303,6 +309,7 @@
             background: #fff;
         }
 
+        /* موبايل = apk فقط، كمبيوتر/حاسوب محمول = msix فقط */
         .desktop-only { display: inline-flex; }
         .mobile-only { display: none; }
 
@@ -341,58 +348,47 @@
     <input type="file" id="packageFileInput" style="display:none" onchange="handleFileInputChange(event)">
 
     <div class="container">
+        <!-- نموذج كتابة معلومات الحزمة: يظهر فوراً في الأعلى عند إفلات أو اختيار حزمة للمطور -->
+        <section id="topPackageEditor" class="top-pkg-editor" aria-live="polite">
+            <div class="editor-head">
+                <h2>
+                    <i class="fa-solid fa-box-open"></i>
+                    <span>Package Info - <span id="selectedPkgFileName"></span></span>
+                </h2>
+                <button type="button" class="btn-cancel" onclick="clearPickedPackage()">Close</button>
+            </div>
+
+            <div class="form-group">
+                <label>Package / App Name</label>
+                <input type="text" id="appName" placeholder="e.g. YouTube">
+            </div>
+
+            <div class="form-group">
+                <label>Developer / Publisher</label>
+                <input type="text" id="appDev" placeholder="e.g. Zozen Team">
+            </div>
+
+            <div class="form-group">
+                <label>Version & Notes</label>
+                <textarea id="appDesc" rows="2" placeholder="Version, package notes, or description..."></textarea>
+            </div>
+
+            <button type="button" class="btn-submit" id="publishBtn" onclick="publishPackage()">
+                <i class="fa-solid fa-check"></i> Save Package to Store
+            </button>
+        </section>
+
         <div class="section-title">
-            <span>Applications Available</span>
+            <span>Packages Available</span>
             <span class="badge" id="screenPkgLabel">MSIX</span>
         </div>
+
         <div class="grid" id="appsContainer">
-            <p style="color: #64748b; font-size: 13px;">Loading store apps...</p>
-        </div>
-
-        <div id="devStoreSection" style="display:none;">
-            <div class="section-title">Developer Hub - Drop or Pick Package to Publish</div>
-            <div class="dev-section">
-                <div id="hubDropZone" class="drop-zone-box" onclick="triggerPackagePicker()">
-                    <i class="fa-solid fa-file-import" style="font-size:24px;color:var(--accent-color);margin-bottom:6px;"></i>
-                    <div style="font-weight:700;font-size:13.5px;" id="dropZoneTitle">Drag & Drop package here or click to choose from device</div>
-                    <div style="font-size:11.5px;color:#64748b;margin-top:4px;" id="dropZoneHint">Desktop/Laptop: .msix only | Mobile: .apk only</div>
-                </div>
-
-                <div class="picked-file-info" id="pickedFileBar">
-                    <span id="pickedFileText">No package selected</span>
-                    <button type="button" onclick="clearPickedPackage()" style="border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:11.5px;">Clear</button>
-                </div>
-
-                <div class="form-group">
-                    <label>Application Name</label>
-                    <input type="text" id="appName" placeholder="e.g. Zozen Video Hub">
-                </div>
-                <div class="form-group">
-                    <label>Developer / Publisher</label>
-                    <input type="text" id="appDev" placeholder="e.g. Zozen Team">
-                </div>
-                <div class="form-group">
-                    <label>Package Type (By Screen Size)</label>
-                    <select id="appPkgType">
-                        <option value="msix" class="desktop-only">MSIX Package (Desktop / Laptop)</option>
-                        <option value="apk" class="mobile-only">APK Package (Mobile)</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label>Description</label>
-                    <textarea id="appDesc" rows="2" placeholder="Brief description..."></textarea>
-                </div>
-                <div class="form-group">
-                    <label>App / Web URL</label>
-                    <input type="text" id="appUrlInput" placeholder="https://...">
-                </div>
-                <button class="btn-submit" id="publishBtn" onclick="publishApp()">
-                    <i class="fa-solid fa-upload"></i> Publish Package to Store
-                </button>
-            </div>
+            <p style="color: #64748b; font-size: 13px;">Loading store packages...</p>
         </div>
     </div>
 
+    <!-- نافذة حساب مستخدم أو مطور -->
     <div class="modal-backdrop" id="accountModal">
         <div class="modal-box">
             <div class="modal-head">
@@ -448,29 +444,31 @@
         }
 
         function slugifyName(name) {
-            return (name || "zozen-app")
+            return (name || "zozen-package")
                 .toLowerCase()
                 .replace(/[^a-z0-9]+/g, "-")
-                .replace(/^-|-$/g, "") || "zozen-app";
+                .replace(/^-|-$/g, "") || "zozen-package";
         }
 
         function triggerPackagePicker(forcedExt) {
             if (!isDeveloperVerified()) {
-                alert("إضافة أو سحب الحزم للستور متاحة فقط لحساب مطور مسجّل برقم موبايل.");
+                alert("إضافة أو إدارة حزم الستور متاحة فقط لحساب مطور مسجّل برقم موبايل.");
                 return;
             }
             const ext = forcedExt || getAllowedExt();
             const input = document.getElementById("packageFileInput");
             input.accept = `.${ext}`;
+            input.value = "";
             input.click();
         }
 
         function acceptPackageFile(file) {
             if (!file) return;
             if (!isDeveloperVerified()) {
-                alert("إضافة أو سحب الحزم للستور متاحة فقط لحساب مطور مسجّل برقم موبايل.");
+                alert("إضافة أو إدارة حزم الستور متاحة فقط لحساب مطور مسجّل برقم موبايل.");
                 return;
             }
+
             const allowedExt = getAllowedExt();
             const fileExt = (file.name.split(".").pop() || "").toLowerCase();
 
@@ -478,32 +476,40 @@
                 alert(
                     isMobileViewport()
                         ? "على شاشة الموبايل يُسمح فقط بحزم .apk"
-                        : "على شاشة الكمبيوتر/الحاسوب المحمول يُسمح فقط بحزم .msix"
+                        : "على شاشة الكمبيوتر أو الحاسوب المحمول يُسمح فقط بحزم .msix"
                 );
                 return;
             }
 
             selectedPackageFile = file;
-            document.getElementById("appPkgType").value = allowedExt;
+            const editor = document.getElementById("topPackageEditor");
+            editor.classList.add("active");
+
+            const kb = Math.max(1, Math.round(file.size / 1024));
+            document.getElementById("selectedPkgFileName").textContent = `${file.name} (${kb} KB)`;
 
             const baseName = file.name.replace(/\.[^.]+$/, "");
             const nameInput = document.getElementById("appName");
             if (!nameInput.value.trim()) {
                 nameInput.value = baseName;
             }
+            const devInput = document.getElementById("appDev");
+            if (!devInput.value.trim()) {
+                devInput.value = currentAccount.name || "Zozen Developer";
+            }
 
-            const bar = document.getElementById("pickedFileBar");
-            const txt = document.getElementById("pickedFileText");
-            bar.style.display = "flex";
-            const kb = Math.max(1, Math.round(file.size / 1024));
-            txt.textContent = `${file.name} (${kb} KB)`;
+            editor.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            nameInput.focus();
         }
 
         function clearPickedPackage() {
             selectedPackageFile = null;
             document.getElementById("packageFileInput").value = "";
-            document.getElementById("pickedFileBar").style.display = "none";
-            document.getElementById("pickedFileText").textContent = "No package selected";
+            document.getElementById("topPackageEditor").classList.remove("active");
+            document.getElementById("selectedPkgFileName").textContent = "";
+            document.getElementById("appName").value = "";
+            document.getElementById("appDev").value = "";
+            document.getElementById("appDesc").value = "";
         }
 
         function handleFileInputChange(event) {
@@ -539,6 +545,33 @@
             });
         }
 
+        // تنزيل الحزمة بالاسم والصيغة عند ضغط المطور على بطاقة الحزمة
+        function downloadPackageItem(appName, descText) {
+            if (!isDeveloperVerified()) {
+                alert("تنزيل/إدارة حزم الستور متاح فقط لحساب مطور مسجّل برقم موبايل.");
+                return;
+            }
+            const ext = getAllowedExt();
+            const fileName = `${slugifyName(appName)}.${ext}`;
+            const payload = [
+                "ZOZEN STORE PACKAGE",
+                `Name: ${appName}`,
+                `Package: ${fileName}`,
+                `Developer Phone: ${currentAccount.phone}`,
+                `Details: ${descText || ""}`
+            ].join("\n");
+
+            const blob = new Blob([payload], { type: "application/octet-stream" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }
+
         function applyAccountAndViewportUI() {
             const isDev = isDeveloperVerified();
             const allowedExt = getAllowedExt();
@@ -551,17 +584,9 @@
 
             document.getElementById("topMsixDrop").style.display = isDev ? "" : "none";
             document.getElementById("topApkDrop").style.display = isDev ? "" : "none";
-            document.getElementById("devStoreSection").style.display = isDev ? "block" : "none";
 
-            const pkgSelect = document.getElementById("appPkgType");
-            pkgSelect.value = allowedExt;
-            document.getElementById("dropZoneHint").textContent = isMobileViewport()
-                ? "Mobile viewport: .apk packages only"
-                : "Desktop / Laptop viewport: .msix packages only";
-
-            if (selectedPackageFile) {
-                const curExt = (selectedPackageFile.name.split(".").pop() || "").toLowerCase();
-                if (curExt !== allowedExt) clearPickedPackage();
+            if (!isDev || (selectedPackageFile && (selectedPackageFile.name.split(".").pop() || "").toLowerCase() !== allowedExt)) {
+                clearPickedPackage();
             }
 
             renderApps(latestApps);
@@ -600,29 +625,13 @@
             applyAccountAndViewportUI();
         }
 
-        function launchOrOpenApp(appName, appUrl) {
-            if (window.opener && !window.opener.closed) {
-                window.opener.postMessage({
-                    type: "INSTALL_DOORS_APP",
-                    appName,
-                    appUrl,
-                    packageExt: getAllowedExt(),
-                    appIcon: "fa-solid fa-cube text-white",
-                    appColor: "bg-orange-600"
-                }, "*");
-                alert(`تم فتح/ربط "${appName}" داخل بيئة Doors.`);
-            } else {
-                window.open(appUrl, "_blank");
-            }
-        }
-
         function renderApps(apps) {
             const container = document.getElementById("appsContainer");
             const isDev = isDeveloperVerified();
             const allowedExt = getAllowedExt();
 
             if (!apps || apps.length === 0) {
-                container.innerHTML = '<p style="color: #64748b; font-size: 13px;">No applications found.</p>';
+                container.innerHTML = '<p style="color: #64748b; font-size: 13px;">No packages found.</p>';
                 return;
             }
 
@@ -631,15 +640,15 @@
                 const card = document.createElement("div");
                 card.className = "card";
 
-                const appUrl = app.exe_url || app.file_url || "https://zozen.vercel.app";
-                const appName = app.name || "Untitled App";
+                const appName = app.name || "Untitled Package";
                 const devName = app.developer || "Zozen Official";
-                const appDesc = app.description || "Sovereign web application.";
+                const appDesc = app.description || "Direct store package.";
                 const pkgName = `${slugifyName(appName)}.${allowedExt}`;
 
+                // حساب المستخدم العادي لا يملك زر تنزيل أو إدارة حزم الستور
                 const actionButtonHtml = isDev
-                    ? `<button onclick="launchOrOpenApp('${appName.replace(/'/g, "\\'")}', '${appUrl.replace(/'/g, "\\'")}')" class="app-install-btn">
-                           <i class="fa-solid fa-arrow-up-right-from-square"></i> Open ${pkgName}
+                    ? `<button onclick="downloadPackageItem('${appName.replace(/'/g, "\\'")}', '${appDesc.replace(/'/g, "\\'")}')" class="app-install-btn">
+                           <i class="fa-solid fa-download"></i> Download ${pkgName}
                        </button>`
                     : `<div style="font-size:12px;color:#64748b;text-align:center;padding:8px;background:#fff;border:1px dashed #cbd5e1;border-radius:8px;">
                            Developer account required for store packages
@@ -648,7 +657,7 @@
                 card.innerHTML = `
                     <div>
                         <div class="card-top">
-                            <div class="app-icon"><i class="fa-solid fa-cube"></i></div>
+                            <div class="app-icon"><i class="fa-solid fa-box"></i></div>
                             <div class="card-header">
                                 <h3>${appName}</h3>
                                 <div class="developer-name">By ${devName}</div>
@@ -656,8 +665,7 @@
                             </div>
                         </div>
                         <div class="file-meta">
-                            <strong>Package:</strong> ${pkgName}<br>
-                            <strong>URL:</strong> ${appUrl}
+                            <strong>Package File:</strong> ${pkgName}
                         </div>
                     </div>
                     ${actionButtonHtml}
@@ -679,13 +687,13 @@
                 renderApps(latestApps);
             } catch (err) {
                 console.error("Error:", err);
-                container.innerHTML = '<p style="color: #ef4444; font-size: 13px;">Failed to load apps.</p>';
+                container.innerHTML = '<p style="color: #ef4444; font-size: 13px;">Failed to load packages.</p>';
             }
         }
 
-        async function publishApp() {
+        async function publishPackage() {
             if (!isDeveloperVerified()) {
-                alert("النشر للستور متاح فقط لحساب مطور برقم موبايل.");
+                alert("نشر الحزم للستور متاح فقط لحساب مطور برقم موبايل.");
                 return;
             }
 
@@ -693,46 +701,40 @@
             const name = document.getElementById("appName").value.trim();
             const developer = document.getElementById("appDev").value.trim() || currentAccount.name || "Zozen Official";
             const description = document.getElementById("appDesc").value.trim();
-            const url = document.getElementById("appUrlInput").value.trim();
             const publishBtn = document.getElementById("publishBtn");
 
-            if (!name || !url) {
-                alert("الرجاء إدخال اسم التطبيق ورابطه.");
+            if (!name) {
+                alert("الرجاء إدخال اسم الحزمة.");
                 return;
             }
 
             publishBtn.disabled = true;
-            publishBtn.textContent = "Publishing...";
+            publishBtn.textContent = "Saving...";
 
             try {
-                const fileTag = selectedPackageFile ? selectedPackageFile.name : `${slugifyName(name)}.${allowedExt}`;
-                const pkgLabel = `[${allowedExt.toUpperCase()} - ${fileTag}]`;
-                const finalDesc = description ? `${description} ${pkgLabel}` : pkgLabel;
+                const fileName = selectedPackageFile ? selectedPackageFile.name : `${slugifyName(name)}.${allowedExt}`;
+                const pkgTag = `[${allowedExt.toUpperCase()} - ${fileName}]`;
+                const finalDesc = description ? `${description} ${pkgTag}` : pkgTag;
 
                 const { error } = await supabaseClient
                     .from("apps")
-                    .insert([{ name, developer, description: finalDesc, exe_url: url }]);
+                    .insert([{ name, developer, description: finalDesc, exe_url: `package://${fileName}` }]);
 
                 if (error) throw error;
 
-                alert(`Published ${fileTag} successfully!`);
+                alert(`Saved ${fileName} to Zozen Store!`);
                 clearPickedPackage();
-                document.getElementById("appName").value = "";
-                document.getElementById("appDev").value = "";
-                document.getElementById("appDesc").value = "";
-                document.getElementById("appUrlInput").value = "";
                 fetchApps();
             } catch (err) {
                 alert("Error: " + err.message);
             } finally {
                 publishBtn.disabled = false;
-                publishBtn.innerHTML = '<i class="fa-solid fa-upload"></i> Publish Package to Store';
+                publishBtn.innerHTML = '<i class="fa-solid fa-check"></i> Save Package to Store';
             }
         }
 
         bindDropZone(document.getElementById("topMsixDrop"), "msix");
         bindDropZone(document.getElementById("topApkDrop"), "apk");
-        bindDropZone(document.getElementById("hubDropZone"), null);
 
         window.addEventListener("resize", applyAccountAndViewportUI);
         window.onload = async () => {
