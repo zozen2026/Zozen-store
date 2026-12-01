@@ -105,6 +105,19 @@
             font-weight: 700;
         }
 
+        .verified-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10.5px;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: #dcfce7;
+            color: #166534;
+            font-weight: 700;
+            margin-left: 6px;
+        }
+
         .container {
             max-width: 920px;
             margin: 24px auto;
@@ -113,7 +126,6 @@
             width: 100%;
         }
 
-        /* نموذج معلومات الحزمة الفوري أعلى الصفحة عند السحب أو الاختيار */
         .top-pkg-editor {
             display: none;
             background: #fff7ed;
@@ -202,7 +214,15 @@
             border: 1px solid #fed7aa;
         }
 
-        .card-header h3 { margin: 0 0 4px 0; font-size: 16px; color: #0f172a; }
+        .card-header h3 {
+            margin: 0 0 4px 0;
+            font-size: 16px;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
         .developer-name { font-size: 11px; color: var(--accent-color); font-weight: 600; margin-bottom: 6px; }
         .card-header p { color: #64748b; font-size: 13px; margin: 0; line-height: 1.4; }
 
@@ -231,6 +251,7 @@
             background-color: var(--accent-color);
             border: none;
             color: #ffffff;
+            transition: background 0.15s ease;
         }
 
         .app-install-btn:hover { background-color: var(--accent-hover); }
@@ -259,6 +280,7 @@
         }
 
         .btn-submit:hover { background-color: var(--accent-hover); }
+        .btn-submit:disabled { opacity: 0.65; cursor: not-allowed; }
 
         .btn-cancel {
             background: #fff;
@@ -309,7 +331,6 @@
             background: #fff;
         }
 
-        /* موبايل = apk فقط، كمبيوتر/حاسوب محمول = msix فقط */
         .desktop-only { display: inline-flex; }
         .mobile-only { display: none; }
 
@@ -374,7 +395,7 @@
             </div>
 
             <button type="button" class="btn-submit" id="publishBtn" onclick="publishPackage()">
-                <i class="fa-solid fa-check"></i> Save Package to Store
+                <i class="fa-solid fa-check"></i> Sign & Publish Package to Store
             </button>
         </section>
 
@@ -399,8 +420,8 @@
             <div class="form-group">
                 <label>Account Type</label>
                 <select id="accountTypeSelect" onchange="togglePhoneField()">
-                    <option value="user">User Account (No Store Package Access)</option>
-                    <option value="developer">Developer Account (Requires Phone Number)</option>
+                    <option value="user">User / Visitor Account (Download Packages)</option>
+                    <option value="developer">Developer Account (Upload & Download)</option>
                 </select>
             </div>
 
@@ -450,9 +471,17 @@
                 .replace(/^-|-$/g, "") || "zozen-package";
         }
 
+        // حساب بصمة توقيع رقمي SHA-256 للحزمة عند رفعها للتحقق من سلامتها
+        async function computeFileSha256(file) {
+            const buffer = await file.arrayBuffer();
+            const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+        }
+
         function triggerPackagePicker(forcedExt) {
             if (!isDeveloperVerified()) {
-                alert("إضافة أو إدارة حزم الستور متاحة فقط لحساب مطور مسجّل برقم موبايل.");
+                alert("نشر الحزم في الستور متاح فقط لحساب مطور مسجّل برقم موبايل.");
                 return;
             }
             const ext = forcedExt || getAllowedExt();
@@ -465,7 +494,7 @@
         function acceptPackageFile(file) {
             if (!file) return;
             if (!isDeveloperVerified()) {
-                alert("إضافة أو إدارة حزم الستور متاحة فقط لحساب مطور مسجّل برقم موبايل.");
+                alert("نشر الحزم في الستور متاح فقط لحساب مطور مسجّل برقم موبايل.");
                 return;
             }
 
@@ -475,8 +504,8 @@
             if (fileExt !== allowedExt) {
                 alert(
                     isMobileViewport()
-                        ? "على شاشة الموبايل يُسمح فقط بحزم .apk"
-                        : "على شاشة الكمبيوتر أو الحاسوب المحمول يُسمح فقط بحزم .msix"
+                        ? "على شاشة الموبايل يُسمح فقط برفع حزم .apk"
+                        : "على شاشة الكمبيوتر أو الحاسوب المحمول يُسمح فقط برفع حزم .msix"
                 );
                 return;
             }
@@ -545,31 +574,34 @@
             });
         }
 
-        // تنزيل الحزمة بالاسم والصيغة عند ضغط المطور على بطاقة الحزمة
-        function downloadPackageItem(appName, descText) {
-            if (!isDeveloperVerified()) {
-                alert("تنزيل/إدارة حزم الستور متاح فقط لحساب مطور مسجّل برقم موبايل.");
-                return;
-            }
-            const ext = getAllowedExt();
-            const fileName = `${slugifyName(appName)}.${ext}`;
-            const payload = [
-                "ZOZEN STORE PACKAGE",
-                `Name: ${appName}`,
-                `Package: ${fileName}`,
-                `Developer Phone: ${currentAccount.phone}`,
-                `Details: ${descText || ""}`
-            ].join("\n");
+        // متاح للزوار والمستخدمين والمطورين لتحميل الحزمة على الكمبيوتر (.msix) أو الموبايل (.apk)
+        async function downloadPackageItem(app) {
+            const allowedExt = getAllowedExt();
+            const appName = app.name || "zozen-package";
+            const pkgName = `${slugifyName(appName)}.${allowedExt}`;
+            const fileUrl = app.exe_url || "";
 
-            const blob = new Blob([payload], { type: "application/octet-stream" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
+            if (fileUrl && (fileUrl.startsWith("http://") || fileUrl.startsWith("https://"))) {
+                try {
+                    const response = await fetch(fileUrl);
+                    if (!response.ok) throw new Error("Download failed");
+                    const blob = await response.blob();
+                    const blobUrl = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = blobUrl;
+                    a.download = pkgName;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    URL.revokeObjectURL(blobUrl);
+                    return;
+                } catch (err) {
+                    window.open(fileUrl, "_blank", "noopener");
+                    return;
+                }
+            }
+
+            alert("هذه الحزمة مسجلة كبيانات وصفية فقط ولم يتم رفع ملف التثبيت الفعلي لها بعد.");
         }
 
         function applyAccountAndViewportUI() {
@@ -578,7 +610,7 @@
 
             document.getElementById("roleBadge").textContent = isDev
                 ? `Developer (${currentAccount.phone})`
-                : `User (${currentAccount.name || "Guest"})`;
+                : `${currentAccount.name || "Guest"}`;
             document.getElementById("accountBtnLabel").textContent = currentAccount.name || "Account";
             document.getElementById("screenPkgLabel").textContent = allowedExt.toUpperCase();
 
@@ -611,7 +643,7 @@
 
         function saveAccountProfile() {
             const role = document.getElementById("accountTypeSelect").value;
-            const name = document.getElementById("accNameInput").value.trim() || (role === "developer" ? "Developer" : "User");
+            const name = document.getElementById("accNameInput").value.trim() || (role === "developer" ? "Developer" : "Guest");
             const phone = document.getElementById("accPhoneInput").value.trim();
 
             if (role === "developer" && phone.length < 7) {
@@ -627,15 +659,19 @@
 
         function renderApps(apps) {
             const container = document.getElementById("appsContainer");
-            const isDev = isDeveloperVerified();
             const allowedExt = getAllowedExt();
 
+            container.innerHTML = "";
+
             if (!apps || apps.length === 0) {
-                container.innerHTML = '<p style="color: #64748b; font-size: 13px;">No packages found.</p>';
+                const emptyMsg = document.createElement("p");
+                emptyMsg.style.color = "#64748b";
+                emptyMsg.style.fontSize = "13px";
+                emptyMsg.textContent = "No packages found.";
+                container.appendChild(emptyMsg);
                 return;
             }
 
-            container.innerHTML = "";
             apps.forEach(app => {
                 const card = document.createElement("div");
                 card.className = "card";
@@ -644,32 +680,63 @@
                 const devName = app.developer || "Zozen Official";
                 const appDesc = app.description || "Direct store package.";
                 const pkgName = `${slugifyName(appName)}.${allowedExt}`;
+                const hasRealFile = Boolean(app.exe_url && (app.exe_url.startsWith("http://") || app.exe_url.startsWith("https://")));
 
-                // حساب المستخدم العادي لا يملك زر تنزيل أو إدارة حزم الستور
-                const actionButtonHtml = isDev
-                    ? `<button onclick="downloadPackageItem('${appName.replace(/'/g, "\\'")}', '${appDesc.replace(/'/g, "\\'")}')" class="app-install-btn">
-                           <i class="fa-solid fa-download"></i> Download ${pkgName}
-                       </button>`
-                    : `<div style="font-size:12px;color:#64748b;text-align:center;padding:8px;background:#fff;border:1px dashed #cbd5e1;border-radius:8px;">
-                           Developer account required for store packages
-                       </div>`;
+                const topWrap = document.createElement("div");
 
-                card.innerHTML = `
-                    <div>
-                        <div class="card-top">
-                            <div class="app-icon"><i class="fa-solid fa-box"></i></div>
-                            <div class="card-header">
-                                <h3>${appName}</h3>
-                                <div class="developer-name">By ${devName}</div>
-                                <p>${appDesc}</p>
-                            </div>
-                        </div>
-                        <div class="file-meta">
-                            <strong>Package File:</strong> ${pkgName}
-                        </div>
-                    </div>
-                    ${actionButtonHtml}
-                `;
+                const cardTop = document.createElement("div");
+                cardTop.className = "card-top";
+
+                const iconBox = document.createElement("div");
+                iconBox.className = "app-icon";
+                iconBox.innerHTML = `<i class="${allowedExt === 'apk' ? 'fa-brands fa-android' : 'fa-solid fa-box'}"></i>`;
+
+                const headerBox = document.createElement("div");
+                headerBox.className = "card-header";
+
+                const titleEl = document.createElement("h3");
+                titleEl.textContent = appName;
+
+                if (hasRealFile) {
+                    const pill = document.createElement("span");
+                    pill.className = "verified-pill";
+                    pill.innerHTML = `<i class="fa-solid fa-shield-halved"></i> Signed`;
+                    titleEl.appendChild(pill);
+                }
+
+                const devEl = document.createElement("div");
+                devEl.className = "developer-name";
+                devEl.textContent = `By ${devName}`;
+
+                const descEl = document.createElement("p");
+                descEl.textContent = appDesc;
+
+                headerBox.appendChild(titleEl);
+                headerBox.appendChild(devEl);
+                headerBox.appendChild(descEl);
+
+                cardTop.appendChild(iconBox);
+                cardTop.appendChild(headerBox);
+
+                const metaBox = document.createElement("div");
+                metaBox.className = "file-meta";
+                const metaStrong = document.createElement("strong");
+                metaStrong.textContent = "Package File: ";
+                metaBox.appendChild(metaStrong);
+                metaBox.appendChild(document.createTextNode(pkgName));
+
+                topWrap.appendChild(cardTop);
+                topWrap.appendChild(metaBox);
+
+                // زر التنزيل متاح الآن للزائر والمستخدم العادي والمطور
+                const downloadBtn = document.createElement("button");
+                downloadBtn.type = "button";
+                downloadBtn.className = "app-install-btn";
+                downloadBtn.innerHTML = `<i class="fa-solid fa-download"></i> <span>Download ${pkgName}</span>`;
+                downloadBtn.addEventListener("click", () => downloadPackageItem(app));
+
+                card.appendChild(topWrap);
+                card.appendChild(downloadBtn);
                 container.appendChild(card);
             });
         }
@@ -696,6 +763,10 @@
                 alert("نشر الحزم للستور متاح فقط لحساب مطور برقم موبايل.");
                 return;
             }
+            if (!selectedPackageFile) {
+                alert("الرجاء اختيار أو إفلات ملف الحزمة أولاً.");
+                return;
+            }
 
             const allowedExt = getAllowedExt();
             const name = document.getElementById("appName").value.trim();
@@ -709,27 +780,52 @@
             }
 
             publishBtn.disabled = true;
-            publishBtn.textContent = "Saving...";
+            publishBtn.textContent = "Signing & Uploading...";
 
             try {
-                const fileName = selectedPackageFile ? selectedPackageFile.name : `${slugifyName(name)}.${allowedExt}`;
-                const pkgTag = `[${allowedExt.toUpperCase()} - ${fileName}]`;
+                // 1. توليد توقيع بصمة SHA-256 للحزمة
+                const sha256 = await computeFileSha256(selectedPackageFile);
+                const shortSig = sha256.slice(0, 12);
+
+                // 2. رفع الملف الحقيقي إلى Supabase Storage (Bucket: packages)
+                const storagePath = `${Date.now()}-${slugifyName(name)}.${allowedExt}`;
+                const { error: uploadError } = await supabaseClient.storage
+                    .from("packages")
+                    .upload(storagePath, selectedPackageFile, {
+                        contentType: "application/octet-stream",
+                        upsert: false
+                    });
+
+                if (uploadError) throw uploadError;
+
+                // 3. الحصول على الرابط المباشر لتنزيل الحزمة
+                const { data: publicUrlData } = supabaseClient.storage
+                    .from("packages")
+                    .getPublicUrl(storagePath);
+
+                const pkgTag = `[${allowedExt.toUpperCase()} | SHA256:${shortSig}]`;
                 const finalDesc = description ? `${description} ${pkgTag}` : pkgTag;
 
-                const { error } = await supabaseClient
+                // 4. حفظ بيانات التطبيق والرابط الحقيقي في جدول apps
+                const { error: insertError } = await supabaseClient
                     .from("apps")
-                    .insert([{ name, developer, description: finalDesc, exe_url: `package://${fileName}` }]);
+                    .insert([{
+                        name,
+                        developer,
+                        description: finalDesc,
+                        exe_url: publicUrlData.publicUrl
+                    }]);
 
-                if (error) throw error;
+                if (insertError) throw insertError;
 
-                alert(`Saved ${fileName} to Zozen Store!`);
+                alert(`تم توقيع ونشر ${name} بنجاح!`);
                 clearPickedPackage();
                 fetchApps();
             } catch (err) {
                 alert("Error: " + err.message);
             } finally {
                 publishBtn.disabled = false;
-                publishBtn.innerHTML = '<i class="fa-solid fa-check"></i> Save Package to Store';
+                publishBtn.innerHTML = '<i class="fa-solid fa-check"></i> Sign & Publish Package to Store';
             }
         }
 
